@@ -2,6 +2,12 @@ name: pr
 
 on:
   workflow_call:
+    inputs:
+      cacheNodeModules:
+        description: 'Cache installed node_modules and skip npm ci when no package.json or lock file changed. Only enable it if the install scripts write nothing outside node_modules.'
+        default: false
+        required: false
+        type: boolean
 
 jobs:
   dependency-review:
@@ -16,6 +22,8 @@ jobs:
   angular:
     uses: onecx/ci-angular/.github/workflows/angular-build.yml@v1
     secrets: inherit
+    with:
+      cacheNodeModules: ${{ inputs.cacheNodeModules }}
   docker:
     uses: onecx/ci-common/.github/workflows/docker-build.yml@v1
     needs: angular

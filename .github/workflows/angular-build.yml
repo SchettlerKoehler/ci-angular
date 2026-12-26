@@ -18,6 +18,11 @@ on:
         default: '{{ .Version}},{{ .Branch }}'
         required: false
         type: string  
+      cacheNodeModules:
+        description: 'Cache installed node_modules and skip npm ci when no package.json or lock file changed. Only enable it if the install scripts write nothing outside node_modules.'
+        default: false
+        required: false
+        type: boolean
 
 jobs:
   npm:
@@ -39,10 +44,20 @@ jobs:
         fetch-depth: 0
     # setup node.js
     - name: Setup Node
+      id: node
       uses: actions/setup-node@v6
       with:
         node-version: ${{ inputs.node }}
-        cache: 'npm'   
+        cache: ${{ !inputs.cacheNodeModules && 'npm' || '' }}
+        package-manager-cache: ${{ !inputs.cacheNodeModules }}
+    # restored before the project version is written, so that the version does not change the key
+    - name: Cache node_modules
+      id: node-modules
+      if: inputs.cacheNodeModules
+      uses: actions/cache@v5
+      with:
+        path: '**/node_modules'
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('**/package.json', '**/package-lock.json') }}
     # login to github docker registry in the organization
     - uses: docker/login-action@v4
       with:
@@ -55,6 +70,7 @@ jobs:
         VERSION=$(samo project version)
         npm version --no-git-tag-version $VERSION    
     - name: Dependencies
+      if: steps.node-modules.outputs.cache-hit != 'true'
       run: npm ci
     # Check the project        
     - name: Check project
